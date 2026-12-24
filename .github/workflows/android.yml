@@ -10,9 +10,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
@@ -21,6 +23,11 @@ jobs:
         run: |
           mkdir project
           unzip TajerAlproject.zip -d project
+
+      - name: Get SHA1 and SHA256
+        run: |
+          cd project/TajerAlproject
+          gradle signingReport
 
       - name: Build APK
         run: |
