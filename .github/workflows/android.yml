@@ -27,25 +27,20 @@ jobs:
 
       - name: Locate Android project
         run: |
-          find project \( -name settings.gradle -o -name settings.gradle.kts \)
+          SETTINGS=$(find project -name settings.gradle -o -name settings.gradle.kts | head -1)
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          echo "Android project: $PROJECT_DIR"
+
+      - name: Copy Firebase Config
+        run: |
+          cp "google-services (1).json" "$PROJECT_DIR/app/google-services.json"
 
       - name: Prepare Stable Debug Keystore
         run: |
-          if [ -f debug.keystore ]; then
-            cp debug.keystore project/debug.keystore
-          else
-            keytool -genkeypair -v \
-              -keystore project/debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -dname "CN=Android Debug,O=Android,C=US" \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000
-          fi
           mkdir -p ~/.android
-          cp project/debug.keystore ~/.android/debug.keystore
+          cp debug.keystore ~/.android/debug.keystore
+          cp debug.keystore "$PROJECT_DIR/debug.keystore"
 
       - name: Show SHA fingerprints
         run: |
@@ -56,7 +51,7 @@ jobs:
 
       - name: Build APK
         run: |
-          cd "$(dirname "$(find project \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)")"
+          cd "$PROJECT_DIR"
           gradle assembleDebug
 
       - name: Upload APK
@@ -64,9 +59,3 @@ jobs:
         with:
           name: TAJER-AI-APK
           path: project/**/app/build/outputs/apk/debug/*.apk
-
-      - name: Save Keystore
-        uses: actions/upload-artifact@v4
-        with:
-          name: TAJER-AI-KEY
-          path: project/debug.keystore
