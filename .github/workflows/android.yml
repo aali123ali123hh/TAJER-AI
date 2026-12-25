@@ -28,9 +28,22 @@ jobs:
       - name: Locate Android project
         run: |
           SETTINGS=$(find project \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: Gradle settings file not found"
+            exit 1
+          fi
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
           echo "Android project: $PROJECT_DIR"
+
+      - name: Inspect Gradle files
+        run: |
+          echo "===== APP GRADLE FILES ====="
+          find "$PROJECT_DIR/app" -maxdepth 1 -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -print
+          echo "===== PROJECT GRADLE FILES ====="
+          find "$PROJECT_DIR" -maxdepth 1 -type f -name "build.gradle*" -print
+          echo "===== SETTINGS FILE ====="
+          find "$PROJECT_DIR" -maxdepth 1 -type f -name "settings.gradle*" -print
 
       - name: Copy Firebase Config
         run: |
@@ -42,20 +55,26 @@ jobs:
           cp debug.keystore ~/.android/debug.keystore
           cp debug.keystore "$PROJECT_DIR/debug.keystore"
 
-      - name: Show SHA fingerprints
-        run: |
-          keytool -list -v \
-            -keystore ~/.android/debug.keystore \
-            -storepass android \
-            -alias androiddebugkey
-
-      - name: Build APK
+      - name: Build Debug APK
         run: |
           cd "$PROJECT_DIR"
           gradle assembleDebug
 
-      - name: Upload APK
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: TAJER-AI-APK
           path: project/**/app/build/outputs/apk/debug/*.apk
+
+      - name: Upload Gradle Files For Inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: TAJER-AI-GRADLE-FILES
+          path: |
+            project/**/app/build.gradle
+            project/**/app/build.gradle.kts
+            project/**/build.gradle
+            project/**/build.gradle.kts
+            project/**/settings.gradle
+            project/**/settings.gradle.kts
+          if-no-files-found: error
