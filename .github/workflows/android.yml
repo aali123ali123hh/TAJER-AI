@@ -41,6 +41,13 @@ jobs:
             -keysize 2048 \
             -validity 10000
 
+      - name: Show SHA fingerprints
+        run: |
+          keytool -list -v \
+            -keystore project/debug.keystore \
+            -storepass android \
+            -alias androiddebugkey
+
       - name: Build APK
         run: |
           cd "$(dirname "$(find project -name settings.gradle -o -name settings.gradle.kts | head -1)")"
