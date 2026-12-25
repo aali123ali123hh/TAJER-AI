@@ -1,3 +1,4 @@
+
 name: Build Android APK
 
 on:
@@ -23,19 +24,15 @@ jobs:
         run: |
           mkdir project
           unzip TajerAlproject.zip -d project
-
-      - name: Get SHA1 and SHA256
-        run: |
-          cd project/TajerAlproject
-          gradle signingReport
+          find project -name settings.gradle -o -name settings.gradle.kts
 
       - name: Build APK
         run: |
-          cd project/TajerAlproject
+          cd "$(dirname "$(find project -name settings.gradle -o -name settings.gradle.kts | head -1)")"
           gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TAJER-AI-APK
-          path: project/TajerAlproject/app/build/outputs/apk/debug/*.apk
+          path: project/**/app/build/outputs/apk/debug/*.apk
