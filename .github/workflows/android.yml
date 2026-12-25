@@ -27,14 +27,14 @@ jobs:
 
       - name: Locate Android project
         run: |
-          SETTINGS=$(find project -name settings.gradle -o -name settings.gradle.kts | head -1)
+          SETTINGS=$(find project \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
           echo "Android project: $PROJECT_DIR"
 
       - name: Copy Firebase Config
         run: |
-          cp "google-services (1).json" "$PROJECT_DIR/app/google-services.json"
+          cp google-services-new.json "$PROJECT_DIR/app/google-services.json"
 
       - name: Prepare Stable Debug Keystore
         run: |
