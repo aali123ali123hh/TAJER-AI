@@ -29,21 +29,12 @@ jobs:
         run: |
           SETTINGS=$(find project \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)
           if [ -z "$SETTINGS" ]; then
-            echo "ERROR: Gradle settings file not found"
+            echo "Gradle settings file not found"
             exit 1
           fi
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
           echo "Android project: $PROJECT_DIR"
-
-      - name: Inspect Gradle files
-        run: |
-          echo "===== APP GRADLE FILES ====="
-          find "$PROJECT_DIR/app" -maxdepth 1 -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -print
-          echo "===== PROJECT GRADLE FILES ====="
-          find "$PROJECT_DIR" -maxdepth 1 -type f -name "build.gradle*" -print
-          echo "===== SETTINGS FILE ====="
-          find "$PROJECT_DIR" -maxdepth 1 -type f -name "settings.gradle*" -print
 
       - name: Copy Firebase Config
         run: |
@@ -60,21 +51,44 @@ jobs:
           cd "$PROJECT_DIR"
           gradle assembleDebug
 
+      - name: Prepare Release Keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_KEY_PASSWORD }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$RELEASE_KEYSTORE_PASSWORD" ] || [ -z "$RELEASE_KEY_ALIAS" ] || [ -z "$RELEASE_KEY_KEY_PASSWORD" ]; then
+            echo "Release signing secrets are missing"
+            exit 1
+          fi
+
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+
+          keytool -changealias \
+            -keystore "$RUNNER_TEMP/release.jks" \
+            -storepass "$RELEASE_KEYSTORE_PASSWORD" \
+            -keypass "$RELEASE_KEY_KEY_PASSWORD" \
+            -alias "$RELEASE_KEY_ALIAS" \
+            -destalias upload
+
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          STORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_KEY_PASSWORD }}
+        run: |
+          cd "$PROJECT_DIR"
+          gradle assembleRelease
+
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: TAJER-AI-APK
+          name: TAJER-AI-DEBUG
           path: project/**/app/build/outputs/apk/debug/*.apk
 
-      - name: Upload Gradle Files For Inspection
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: TAJER-AI-GRADLE-FILES
-          path: |
-            project/**/app/build.gradle
-            project/**/app/build.gradle.kts
-            project/**/build.gradle
-            project/**/build.gradle.kts
-            project/**/settings.gradle
-            project/**/settings.gradle.kts
-          if-no-files-found: error
+          name: TAJER-AI-RELEASE
+          path: project/**/app/build/outputs/apk/release/*.apk
